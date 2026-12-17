@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LastBite — 마감 임박 식품 역경매 플랫폼 (팀 네온)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #e2e8f0;
+      --accent: #d97706;
+      --accent-dark: #b45309;
+      --ok-bg: #dcfce7;
+      --ok-ink: #166534;
+      --err-bg: #fee2e2;
+      --err-ink: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Pretendard', 'Malgun Gothic', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header span { font-size: 12px; color: #cbd5e1; }
+    nav { display: flex; gap: 8px; }
+    nav a {
+      color: #cbd5e1;
+      text-decoration: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    nav a.active, nav a:hover { background: var(--accent); color: #fff; }
+    main { max-width: 1120px; margin: 24px auto; padding: 0 16px 48px; }
+    .alert {
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 18px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .alert.ok { background: var(--ok-bg); color: var(--ok-ink); border: 1px solid #86efac; }
+    .alert.err { background: var(--err-bg); color: var(--err-ink); border: 1px solid #fca5a5; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .card h2 { margin: 0 0 14px; font-size: 17px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .kpi { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .val { font-size: 24px; font-weight: 800; margin-top: 4px; color: var(--accent-dark); }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+    label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 4px; }
+    input, select {
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 13px;
+      background: #fff;
+    }
+    button {
+      padding: 9px 14px;
+      border: none;
+      border-radius: 7px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-dark); }
+    button.secondary { background: #334155; }
+    button.danger { background: #dc2626; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .price-orig { text-decoration: line-through; color: #94a3b8; font-size: 13px; }
+    .price-cur { font-size: 20px; font-weight: 800; color: #b45309; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { background: #f1f5f9; font-weight: 700; color: #334155; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .pager { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>LastBite — 마감 임박 식품 역경매 플랫폼</h1>
+      <span>팀 네온 · PostgreSQL 16 + FastAPI + psycopg (Prepared Statement · REPEATABLE READ)</span>
+    </div>
+    <nav>
+      <a href="/?tab=market" class="{{ 'active' if tab == 'market' else '' }}">마감 역경매 · 낙찰</a>
+      <a href="/?tab=owner" class="{{ 'active' if tab == 'owner' else '' }}">점주 관리 · 픽업/노쇼</a>
+      <a href="/?tab=report" class="{{ 'active' if tab == 'report' else '' }}">폐기 절감 통계</a>
+    </nav>
+  </header>
+
+  <main>
+    {% if msg %}
+      <div class="alert {{ msg_type }}">{{ msg }}</div>
+    {% endif %}
+
+    <!-- ==================== TAB 1: MARKET ==================== -->
+    {% if tab == 'market' %}
+      <div class="card">
+        <h2>복합 조건 검색 (QRY-05)</h2>
+        <form method="get" action="/" class="row">
+          <input type="hidden" name="tab" value="market" />
+          <label>
+            지역 (district)
+            <select name="district">
+              <option value="">전체 지역</option>
+              {% for d in ['마포구', '서대문구', '강남구', '성동구'] %}
+                <option value="{{ d }}" {{ 'selected' if district == d else '' }}>{{ d }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            업종 (category)
+            <select name="category">
+              <option value="">전체 업종</option>
+              {% for c in ['BAKERY', 'SIDEDISH', 'CAFE', 'GROCERY'] %}
+                <option value="{{ c }}" {{ 'selected' if category == c else '' }}>{{ c }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            최대 현재가 (원)
+            <input type="number" name="max_price" value="{{ max_price }}" placeholder="예: 10000" min="1000" step="500" />
+          </label>
+          <button type="submit">검색</button>
+          <a href="/?tab=market" class="muted" style="padding: 8px;">초기화</a>
+        </form>
+      </div>
+
+      <div class="grid">
+        {% for a in auctions %}
+          <div class="card" style="margin-bottom:0;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span class="badge">{{ a.district }} · {{ a.category }}</span>
+              <span class="muted">#{{ a.auction_id }} | 잔여 <strong>{{ a.remain_qty }}</strong>/{{ a.total_qty }}</span>
+            </div>
+            <h3 style="margin:4px 0 2px; font-size:16px;">{{ a.title }}</h3>
+            <div class="muted">{{ a.store_name }} · {{ a.weight_grams }}g · 마감 {{ a.pickup_deadline.strftime('%m/%d %H:%M') }}</div>
+            <div style="margin:10px 0;">
+              <span class="price-orig">{{ "{:,}".format(a.original_price) }}원</span>
+              <span class="price-cur" style="margin-left:6px;">{{ "{:,}".format(a.current_price) }}원</span>
+            </div>
+
+            <form method="post" action="/bid" style="border-top:1px solid var(--line); padding-top:10px;">
+              <input type="hidden" name="auction_id" value="{{ a.auction_id }}" />
+              <input type="hidden" name="expected_price" value="{{ a.current_price }}" />
+              <div class="row" style="gap:6px;">
+                <label style="flex:1;">
+                  소비자 선택
+                  <select name="user_id">
+                    {% for u in demo_users if u.role == 'CUSTOMER' %}
+                      <option value="{{ u.user_id }}">
+                        #{{ u.user_id }} {{ u.name }} {% if u.is_suspended %}(정지){% elif u.noshow_count > 0 %}(노쇼{{ u.noshow_count }}){% endif %}
+                      </option>
+                    {% endfor %}
+                  </select>
+                </label>
+                <label style="width:65px;">
+                  수량
+                  <input type="number" name="qty" value="1" min="1" max="{{ a.remain_qty }}" />
+                </label>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+                <label style="flex-direction:row; align-items:center; gap:5px; font-size:11px;">
+                  <input type="checkbox" name="simulate_error" value="true" /> 오류 롤백 시연
+                </label>
+                <button type="submit">현재가 즉시 낙찰</button>
+              </div>
+            </form>
+          </div>
+        {% else %}
+          <div class="card">조건에 맞는 진행 중 역경매가 없습니다.</div>
+        {% endfor %}
+      </div>
+
+      <div class="pager">
+        {% if page > 1 %}
+          <a href="/?tab=market&district={{ district }}&category={{ category }}&max_price={{ max_price }}&page={{ page - 1 }}"><button class="secondary">이전 페이지</button></a>
+        {% endif %}
+        <span class="muted" style="align-self:center;">페이지 {{ page }}</span>
+        {% if auctions|length == 12 %}
+          <a href="/?tab=market&district={{ district }}&category={{ category }}&max_price={{ max_price }}&page={{ page + 1 }}"><button class="secondary">다음 페이지</button></a>
+        {% endif %}
+      </div>
+
+    <!-- ==================== TAB 2: OWNER ==================== -->
+    {% elif tab == 'owner' %}
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="margin:0;">자동 가격 인하 배치 (FUNC-05 · FOR UPDATE SKIP LOCKED)</h2>
+          <form method="post" action="/owner/price-drop">
+            <button type="submit" class="secondary">지금 가격 인하 배치 실행</button>
+          </form>
+        </div>
+        <p class="muted" style="margin:8px 0 0;">적용 시각(effective_at)이 도래한 가격 단계를 탐색하여 OPEN 상태 역경매의 현재가를 자동 인하합니다.</p>
+      </div>
+
+      <div class="card">
+        <h2>신규 마감 역경매 및 3단계 가격표 등록 (FUNC-02)</h2>
+        <form method="post" action="/owner/auction" class="row">
+          <label>
+            점주 ID
+            <select name="owner_id">
+              {% for u in demo_users if u.role == 'OWNER' %}
+                <option value="{{ u.user_id }}">#{{ u.user_id }} {{ u.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            매장 선택
+            <select name="store_id">
+              {% for s in stores %}
+                <option value="{{ s.store_id }}">#{{ s.store_id }} {{ s.store_name }} (점주#{{ s.owner_id }})</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label style="min-width:190px;">
+            상품명
+            <input type="text" name="title" required placeholder="예: 마감 바게트 세트" />
+          </label>
+          <label style="width:90px;">
+            중량(g)
+            <input type="number" name="weight_grams" value="450" min="50" required />
+          </label>
+          <label style="width:105px;">
+            정가(원)
+            <input type="number" name="original_price" value="18000" min="1000" required />
+          </label>
+          <label style="width:105px;">
+            1단계(시작가)
+            <input type="number" name="start_price" value="12000" min="1000" required />
+          </label>
+          <label style="width:105px;">
+            2단계(+30분)
+            <input type="number" name="step2_price" value="9000" min="1000" required />
+          </label>
+          <label style="width:105px;">
+            3단계(+1시간)
+            <input type="number" name="step3_price" value="6000" min="1000" required />
+          </label>
+          <label style="width:75px;">
+            수량
+            <input type="number" name="total_qty" value="5" min="1" required />
+          </label>
+          <button type="submit">역경매 등록</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>1회용 픽업 코드 인증 (FUNC-06)</h2>
+        <form method="post" action="/owner/verify-pickup" class="row">
+          <label>
+            점주 선택
+            <select name="owner_id">
+              {% for u in demo_users if u.role == 'OWNER' %}
+                <option value="{{ u.user_id }}">#{{ u.user_id }} {{ u.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            픽업 코드 (8자리)
+            <input type="text" name="code_value" placeholder="예: LB8K4Q2M" required maxlength="8" />
+          </label>
+          <button type="submit">수령 인증 완료</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>미수령 확정 주문 목록 · 노쇼 패널티/재출품 처리 (FUNC-07)</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>주문ID</th>
+              <th>매장 (점주)</th>
+              <th>상품명</th>
+              <th>소비자</th>
+              <th>수량/금액</th>
+              <th>픽업 코드</th>
+              <th>노쇼 처리</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for o in confirmed_orders %}
+              <tr>
+                <td>#{{ o.order_id }}</td>
+                <td>{{ o.store_name }} (#{{ o.owner_id }})</td>
+                <td>{{ o.title }}</td>
+                <td>#{{ o.user_id }} {{ o.user_name }}</td>
+                <td>{{ o.quantity }}개 / {{ "{:,}".format(o.total_price) }}원</td>
+                <td><code>{{ o.code_value }}</code></td>
+                <td>
+                  <form method="post" action="/owner/noshow" style="display:flex; gap:6px; align-items:center;">
+                    <input type="hidden" name="owner_id" value="{{ o.owner_id }}" />
+                    <input type="hidden" name="order_id" value="{{ o.order_id }}" />
+                    <label style="flex-direction:row; gap:4px; align-items:center; font-size:11px;">
+                      <input type="checkbox" name="relist" value="true" checked /> 재출품
+                    </label>
+                    <button type="submit" class="danger" style="padding:5px 10px; font-size:12px;">노쇼 확정</button>
+                  </form>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="7" class="muted">현재 CONFIRMED 상태 주문이 없습니다.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+    <!-- ==================== TAB 3: REPORT ==================== -->
+    {% else %}
+      <div class="card">
+        <h2>기간별 · 지역별 폐기 식품 절감량 및 낙찰 통계 (FUNC-08 · QRY-19)</h2>
+        <form method="get" action="/" class="row">
+          <input type="hidden" name="tab" value="report" />
+          <label>
+            조회 기간
+            <select name="days">
+              <option value="7" {{ 'selected' if days == 7 else '' }}>최근 7일</option>
+              <option value="30" {{ 'selected' if days == 30 else '' }}>최근 30일</option>
+              <option value="90" {{ 'selected' if days == 90 else '' }}>최근 90일</option>
+            </select>
+          </label>
+          <label>
+            지역 필터
+            <select name="district">
+              <option value="">전체 지역</option>
+              {% for d in ['마포구', '서대문구', '강남구', '성동구'] %}
+                <option value="{{ d }}" {{ 'selected' if district == d else '' }}>{{ d }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button type="submit">집계 조회</button>
+        </form>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="label">총 폐기 절감 중량</div>
+          <div class="val">{{ "{:,.2f}".format(total_saved_kg) }} kg</div>
+        </div>
+        <div class="kpi">
+          <div class="label">수령 완료 낙찰 건수</div>
+          <div class="val">{{ "{:,}".format(total_picked_up) }} 건</div>
+        </div>
+        <div class="kpi">
+          <div class="label">마감 판매 총 매출</div>
+          <div class="val">{{ "{:,}".format(total_sales) }} 원</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <table>
+          <thead>
+            <tr>
+              <th>매장명</th>
+              <th>업종</th>
+              <th>지역</th>
+              <th>수령 건수</th>
+              <th>폐기 절감량(kg)</th>
+              <th>매출액(원)</th>
+              <th>노쇼율(%)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in report_rows %}
+              <tr>
+                <td><strong>{{ r.store_name }}</strong></td>
+                <td>{{ r.category }}</td>
+                <td>{{ r.district }}</td>
+                <td>{{ r.picked_up_orders }}건</td>
+                <td><strong>{{ "{:.2f}".format(r.saved_kg) }} kg</strong></td>
+                <td>{{ "{:,}".format(r.total_sales) }}원</td>
+                <td>{{ "{:.1f}".format(r.noshow_rate_pct) }}%</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </main>
+</body>
+</html>
