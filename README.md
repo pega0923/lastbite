@@ -133,4 +133,4 @@ python -m lastbite report savings --days 30
 
 ## 6. 시연 동영상
 
-- 시연 동영상 링크: **[업로드 후 YouTube(일부 공개) 또는 Google Drive 링크를 여기에 입력]**
+- 시연 동영상 (YouTube): https://youtu.be/K3lRIYLlN1g
