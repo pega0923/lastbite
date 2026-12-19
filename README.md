@@ -24,7 +24,6 @@ PostgreSQL 트랜잭션(`REPEATABLE READ`, `FOR UPDATE`, `FOR UPDATE SKIP LOCKED
 ```text
 lastbite/
 ├─ README.md
-├─ requirements.txt
 ├─ .env.example
 ├─ .gitignore
 ├─ docs/
@@ -32,7 +31,7 @@ lastbite/
 │   ├─ 네온_erd.pdf
 │   ├─ 네온_spec.xlsx
 │   ├─ 네온_report.tex
-│   ├─ 네온_report.pdf      (Overleaf XeLaTeX 컴파일 후 추가)
+│   ├─ 네온_report.pdf
 │   ├─ erd.pdf              (보고서 컴파일용 영문 ERD)
 │   ├─ usecase.png          (보고서 컴파일용 유스케이스 다이어그램)
 │   └─ sequence.png         (보고서 컴파일용 시퀀스 다이어그램)
@@ -40,11 +39,13 @@ lastbite/
 │   ├─ schema.sql
 │   └─ seed.sql
 ├─ src/
+│   ├─ requirements.txt
 │   └─ lastbite/            (핵심 비즈니스 로직, CLI, FastAPI 웹 앱)
 ├─ templates/
 │   └─ index.html
 └─ slides/
-    └─ 네온_LastBite_발표자료.pptx
+    ├─ 네온_LastBite_발표자료.pptx
+    └─ 네온_LastBite_발표자료.pdf
 ```
 
 ---
@@ -69,7 +70,7 @@ psql "$DATABASE_URL" -P pager=off -f sql/seed.sql
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r src/requirements.txt
 export PYTHONPATH=src
 ```
 
