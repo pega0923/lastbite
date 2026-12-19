@@ -18,15 +18,20 @@
   \setmonohangulfont{Noto Sans CJK KR}
 }{}
 
-\usepackage[margin=25mm]{geometry}
+\usepackage[margin=22mm]{geometry}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{tabularx}
+\usepackage{float}
 \usepackage{xcolor}
 \usepackage{fvextra}
 \usepackage[hidelinks]{hyperref}
 
-\fvset{frame=single, framesep=2mm, fontsize=\small, breaklines=true}
+\fvset{frame=single, framesep=2mm, fontsize=\footnotesize, breaklines=true}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 
 \setcounter{tocdepth}{1}
 
@@ -58,7 +63,8 @@
 
 \subsection{실행 환경}
 \begin{center}
-\begin{tabular}{ll}
+\small
+\begin{tabularx}{\linewidth}{L{3.8cm} Y}
 \toprule
 항목 & 내용 \\
 \midrule
@@ -67,7 +73,7 @@ DBMS & PostgreSQL 16.14 (실습 서버 내부 포트 5433 / 외부 포트 15433)
 프레임워크와 라이브러리 & FastAPI 0.115.6, Uvicorn 0.34.0, psycopg 3.2.3, Jinja2 3.1.5, bcrypt 4.2.1, Click 8.1.8 \\
 실행 위치 & 실습 서버 (Ubuntu 24.04.5 LTS, 웹 포트 60923) \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{center}
 
 % =====================================================================
@@ -77,7 +83,8 @@ DBMS & PostgreSQL 16.14 (실습 서버 내부 포트 5433 / 외부 포트 15433)
 명세서(\texttt{네온\_spec.xlsx})에 정의한 8개 핵심 요구사항과 관련 기능의 대응 관계는 다음과 같다.
 
 \begin{center}
-\begin{tabularx}{\linewidth}{l l X l}
+\small
+\begin{tabularx}{\linewidth}{l l Y l}
 \toprule
 ID & 구분 & 요구사항 & 관련 기능 \\
 \midrule
@@ -99,7 +106,7 @@ REQ-08 & 통계 & 기간·매장별 폐기 식품 절감 중량(kg), 매출액, 
 마포구 베이커리 점주(\texttt{owner\_id=2})가 영업 마감 2시간 전 남은 크루아상 모둠팩 5세트(정가 18,000원)를 등록한다. 응용 프로그램은 단일 트랜잭션으로 \texttt{stores} 테이블에서 매장 소유권을 확인한 뒤 \texttt{auctions}에 신규 상품(\texttt{status='OPEN'})을 삽입하고, \texttt{price\_tiers}에 3단계 가격표(19시 12,000원, 20시 9,000원, 20시 30분 6,000원)를 함께 저장하여 커밋한다.
 
 \paragraph{시나리오 2 (SC-02, 정상): 소비자의 복합 검색 후 즉시 낙찰 및 픽업 코드 발급}
-소비자(\texttt{user\_id=5})가 지역(\texttt{마포구}), 업종(\texttt{BAKERY}), 최대가(\texttt{10,000원}) 조건으로 검색해 진행 중인 상품을 조회하고 즉시 낙찰을 요청한다. 응용 프로그램은 \texttt{REPEATABLE READ} 트랜잭션에서 이용 정지 여부를 확인한 뒤 대상 \texttt{auctions} 행을 \texttt{FOR UPDATE}로 잠그고, 단가·잔여 수량 검증 → 재고 차감 → \texttt{orders} 단가 스냅샷 저장 → \texttt{pickup\_codes} 8자리 코드 발급 후 커밋한다.
+소비자(\texttt{user\_id=5})가 지역(\texttt{마포구}), 업종(\texttt{BAKERY}), 최대가(\texttt{10,000원}) 조건으로 검색해 진행 중인 상품을 조회하고 즉시 낙찰을 요청한다. 응용 프로그램은 \texttt{REPEATABLE READ} 트랜잭션에서 이용 정지 여부를 확인한 뒤 대상 \texttt{auctions} 행을 \texttt{FOR UPDATE}로 잠그고, 단가·잔여 수량 검증 $\rightarrow$ 재고 차감 $\rightarrow$ \texttt{orders} 단가 스냅샷 저장 $\rightarrow$ \texttt{pickup\_codes} 8자리 코드 발급 후 커밋한다.
 
 \paragraph{시나리오 3 (SC-03, 예외 — 동시성): 잔여 수량 1개 역경매 동시 낙찰 경합}
 잔여 수량이 1개 남은 \texttt{auction\_id=101}에 소비자 A(\texttt{user\_id=6})와 소비자 B(\texttt{user\_id=7})가 동시에 1개씩 낙찰을 요청한다. 선행 세션 A가 \texttt{FOR UPDATE} 행 잠금을 획득해 \texttt{remain\_qty=0}, \texttt{status='SOLD\_OUT'}으로 갱신·커밋하면, 대기하던 세션 B는 \texttt{REPEATABLE READ} 직렬화 충돌(\texttt{SQLSTATE 40001})을 감지해 안전하게 \texttt{ROLLBACK}되며 초과 판매가 차단된다.
@@ -109,27 +116,28 @@ REQ-08 & 통계 & 기간·매장별 폐기 식품 절감 중량(kg), 매출액, 
 
 \subsection{UML 다이어그램}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
-  \includegraphics[width=0.95\linewidth]{usecase.png}
+  \includegraphics[width=0.92\linewidth]{usecase.png}
   \caption{LastBite 유스케이스 다이어그램}
   \label{fig:usecase}
 \end{figure}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \includegraphics[width=0.95\linewidth]{sequence.png}
   \caption{즉시 낙찰 트랜잭션 및 동시 경합·롤백 시퀀스 다이어그램}
   \label{fig:sequence}
 \end{figure}
 
+\clearpage
 % =====================================================================
 \section{데이터베이스 설계}
 
 \subsection{ERD}
 7개 정규화 테이블과 엔터티 간 관계(1:N, 1:1, 1:0..1) 및 키(PK·FK·UNIQUE)를 그림~\ref{fig:erd}에 제시한다.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{erd.pdf}
   \caption{LastBite ERD (Entity-Relationship Diagram)}
@@ -139,19 +147,20 @@ REQ-08 & 통계 & 기간·매장별 폐기 식품 절감 중량(kg), 매출액, 
 \subsection{테이블 구성}
 모든 테이블 이름과 컬럼은 ERD 및 \texttt{sql/schema.sql}과 동일하다.
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
+\small
 \caption{users 테이블 (회원)}
-\begin{tabularx}{\linewidth}{l l l X}
+\begin{tabularx}{\linewidth}{L{2.8cm} L{2.4cm} L{4.6cm} Y}
 \toprule
 컬럼 & 타입 & 제약조건 & 설명 \\
 \midrule
 user\_id & BIGSERIAL & PK & 회원 고유 번호 \\
 email & VARCHAR(120) & UNIQUE, NOT NULL & 로그인 이메일 \\
 password\_hash & VARCHAR(255) & NOT NULL & bcrypt 해시 비밀번호 \\
-name & VARCHAR(60) & NOT NULL & 회원 이름(가상 데이터) \\
-phone & VARCHAR(20) & UNIQUE, NOT NULL & 연락처(가상 데이터) \\
-role & VARCHAR(15) & NOT NULL, CHECK & 역할 (\texttt{CUSTOMER}, \texttt{OWNER}, \texttt{ADMIN}) \\
+name & VARCHAR(60) & NOT NULL & 회원 이름 (가상 데이터) \\
+phone & VARCHAR(20) & UNIQUE, NOT NULL & 연락처 (가상 데이터) \\
+role & VARCHAR(15) & NOT NULL, CHECK & 역할 (CUSTOMER, OWNER, ADMIN) \\
 noshow\_count & INT & NOT NULL, DEFAULT 0, CHECK ($\ge 0$) & 누적 노쇼 횟수 \\
 is\_suspended & BOOLEAN & NOT NULL, DEFAULT FALSE & 노쇼 3회 누적 시 이용 정지 여부 \\
 created\_at & TIMESTAMPTZ & NOT NULL, DEFAULT NOW() & 가입 시각 \\
@@ -159,17 +168,18 @@ created\_at & TIMESTAMPTZ & NOT NULL, DEFAULT NOW() & 가입 시각 \\
 \end{tabularx}
 \end{table}
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
+\small
 \caption{stores 테이블 (입점 매장)}
-\begin{tabularx}{\linewidth}{l l l X}
+\begin{tabularx}{\linewidth}{L{2.8cm} L{2.4cm} L{4.6cm} Y}
 \toprule
 컬럼 & 타입 & 제약조건 & 설명 \\
 \midrule
 store\_id & BIGSERIAL & PK & 매장 고유 번호 \\
-owner\_id & BIGINT & FK(\texttt{users.user\_id}), NOT NULL & 매장 점주 ID (\texttt{ON DELETE RESTRICT}) \\
+owner\_id & BIGINT & FK(\texttt{users.user\_id}), NOT NULL & 매장 점주 ID (ON DELETE RESTRICT) \\
 store\_name & VARCHAR(100) & NOT NULL & 매장명 \\
-category & VARCHAR(30) & NOT NULL, CHECK & 업종 (\texttt{BAKERY}, \texttt{SIDEDISH}, \texttt{CAFE}, \texttt{GROCERY}) \\
+category & VARCHAR(30) & NOT NULL, CHECK & 업종 (BAKERY, SIDEDISH, CAFE, GROCERY) \\
 district & VARCHAR(50) & NOT NULL & 행정구 (예: 마포구, 서대문구) \\
 address & VARCHAR(200) & NOT NULL & 상세 주소 \\
 closing\_time & TIME & NOT NULL & 영업 마감 시각 \\
@@ -178,10 +188,11 @@ created\_at & TIMESTAMPTZ & NOT NULL, DEFAULT NOW() & 등록 시각 \\
 \end{tabularx}
 \end{table}
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
+\small
 \caption{auctions 테이블 (마감 임박 역경매 상품)}
-\begin{tabularx}{\linewidth}{l l l X}
+\begin{tabularx}{\linewidth}{L{2.8cm} L{2.4cm} L{5.0cm} Y}
 \toprule
 컬럼 & 타입 & 제약조건 & 설명 \\
 \midrule
@@ -193,24 +204,25 @@ original\_price & INT & NOT NULL, CHECK ($> 0$) & 정가(원) \\
 current\_price & INT & NOT NULL, CHECK ($0 < \text{cur} \le \text{orig}$) & 현재 역경매 가격(원) \\
 total\_qty & INT & NOT NULL, CHECK ($> 0$) & 초기 등록 수량 \\
 remain\_qty & INT & NOT NULL, CHECK ($0 \le \text{rem} \le \text{tot}$) & 잔여 수량 \\
-status & VARCHAR(15) & NOT NULL, DEFAULT \texttt{'OPEN'}, CHECK & 상태 (\texttt{OPEN}, \texttt{SOLD\_OUT}, \texttt{CLOSED}, \texttt{CANCELLED}) \\
+status & VARCHAR(15) & NOT NULL, DEFAULT \texttt{'OPEN'}, CHECK & 상태 (OPEN, SOLD\_OUT, CLOSED, CANCELLED) \\
 pickup\_deadline & TIMESTAMPTZ & NOT NULL & 픽업 마감 시각 \\
-created\_at / updated\_at & TIMESTAMPTZ & NOT NULL, DEFAULT NOW() & 생성 및 최종 갱신 시각 \\
+created\_at, updated\_at & TIMESTAMPTZ & NOT NULL, DEFAULT NOW() & 생성 및 최종 갱신 시각 \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
+\small
 \caption{price\_tiers, orders, pickup\_codes, noshow\_penalties 테이블 요약}
-\begin{tabularx}{\linewidth}{l l l X}
+\begin{tabularx}{\linewidth}{L{2.6cm} L{3.6cm} L{4.6cm} Y}
 \toprule
 테이블 & 주요 컬럼 & 제약조건 & 설명 \\
 \midrule
-price\_tiers & tier\_id, auction\_id, step\_no, effective\_at, tier\_price & PK, FK(\texttt{CASCADE}), UNIQUE(auction\_id, step\_no), UNIQUE(auction\_id, effective\_at), CHECK & 시간대별 자동 할인 가격 단계 \\
-orders & order\_id, auction\_id, user\_id, quantity, unit\_price, total\_price, order\_status, ordered\_at & PK, FK(2개), CHECK(\texttt{total\_price = quantity * unit\_price}), CHECK(\texttt{order\_status}) & 낙찰 주문 및 낙찰 시점 단가 스냅샷 \\
-pickup\_codes & pickup\_code\_id, order\_id, code\_value, expires\_at, verified\_at & PK, FK(\texttt{CASCADE}), UNIQUE(\texttt{order\_id}), UNIQUE(\texttt{code\_value}), \texttt{verified\_at} NULL 허용 & 주문별 1:1 1회용 8자리 픽업 인증 코드 \\
-noshow\_penalties & penalty\_id, user\_id, order\_id, reason, created\_at & PK, FK(2개), UNIQUE(\texttt{order\_id}) & 미수령 노쇼 패널티 이력 (주문당 최대 1건) \\
+price\_tiers & tier\_id, auction\_id, step\_no, effective\_at, tier\_price & PK, FK(CASCADE), UNIQUE(auction\_id, step\_no), UNIQUE(auction\_id, effective\_at), CHECK & 시간대별 자동 할인 가격 단계 \\
+orders & order\_id, auction\_id, user\_id, quantity, unit\_price, total\_price, order\_status, ordered\_at & PK, FK(2개), CHECK(total\_price = quantity $\times$ unit\_price), CHECK(order\_status) & 낙찰 주문 및 낙찰 시점 단가 스냅샷 \\
+pickup\_codes & pickup\_code\_id, order\_id, code\_value, expires\_at, verified\_at & PK, FK(CASCADE), UNIQUE(order\_id), UNIQUE(code\_value), verified\_at NULL 허용 & 주문별 1:1 1회용 8자리 픽업 인증 코드 \\
+noshow\_penalties & penalty\_id, user\_id, order\_id, reason, created\_at & PK, FK(2개), UNIQUE(order\_id) & 미수령 노쇼 패널티 이력 (주문당 최대 1건) \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -226,6 +238,7 @@ noshow\_penalties & penalty\_id, user\_id, order\_id, reason, created\_at & PK, 
 \subsection{무결성 제약조건}
 도메인 오류와 참조 깨짐을 애플리케이션에만 의존하지 않고 DB 레벨에서 강제하였다. 특히 \texttt{pickup\_codes.verified\_at}만 수령 전 상태를 표현하기 위해 의도적으로 \texttt{NULL}을 허용하고, 나머지 핵심 업무 컬럼은 모두 \texttt{NOT NULL}로 지정하였다.
 
+\begin{samepage}
 \begin{Verbatim}
 CREATE TABLE auctions (
     auction_id      BIGSERIAL    PRIMARY KEY,
@@ -241,7 +254,9 @@ CREATE TABLE auctions (
     pickup_deadline TIMESTAMPTZ  NOT NULL
 );
 \end{Verbatim}
+\end{samepage}
 
+\clearpage
 % =====================================================================
 \section{질의와 인덱스}
 
@@ -249,8 +264,9 @@ CREATE TABLE auctions (
 \texttt{네온\_spec.xlsx}에 정의된 8개 기능, 8개 함수, 19개 SQL 질의의 대응 관계는 다음과 같다.
 
 \begin{center}
-\small
-\begin{tabularx}{\linewidth}{l l l X}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{l L{4.6cm} L{2.4cm} Y}
 \toprule
 기능 & 함수 & 사용 질의 & 설명 \\
 \midrule
@@ -275,8 +291,7 @@ SELECT a.auction_id, s.store_name, s.category, s.district, a.title,
        a.current_price, a.original_price, a.remain_qty, a.pickup_deadline
 FROM auctions a
 JOIN stores s ON a.store_id = s.store_id
-WHERE a.status = 'OPEN'
-  AND a.remain_qty > 0
+WHERE a.status = 'OPEN' AND a.remain_qty > 0
   AND (%s::text IS NULL OR s.district = %s)
   AND (%s::text IS NULL OR s.category = %s)
   AND (%s::int  IS NULL OR a.current_price <= %s)
@@ -292,15 +307,13 @@ JOIN (
     WHERE effective_at <= %s
     ORDER BY auction_id, effective_at DESC
 ) t ON t.auction_id = a.auction_id
-WHERE a.status = 'OPEN'
-  AND t.tier_price < a.current_price
+WHERE a.status = 'OPEN' AND t.tier_price < a.current_price
 FOR UPDATE OF a SKIP LOCKED;
 
 -- QRY-19: 기간별·매장별 폐기 식품 절감량(kg) 및 노쇼율 통계 (CTE + FILTER 집계)
 WITH period_orders AS (
     SELECT a.store_id, o.order_status, o.quantity, o.total_price, a.weight_grams
-    FROM orders o
-    JOIN auctions a ON a.auction_id = o.auction_id
+    FROM orders o JOIN auctions a ON a.auction_id = o.auction_id
     WHERE o.ordered_at >= %s::timestamptz AND o.ordered_at < %s::timestamptz
 )
 SELECT s.store_id, s.store_name, s.district,
@@ -324,25 +337,28 @@ ORDER BY saved_kg DESC, total_sales DESC;
 
 실습 서버(PostgreSQL 16.14, 역경매 305건·주문 이력 1,500+건 적재 환경)에서 \texttt{QRY-05}에 대해 인덱스 적용 전후 \texttt{EXPLAIN (ANALYZE, BUFFERS)}를 비교한 결과는 다음과 같다.
 
+\begin{samepage}
 \begin{Verbatim}
 -- [인덱스 적용 상태] idx_auctions_open_price 활용 (버퍼 4블록)
--> Bitmap Heap Scan on auctions a  (cost=4.80..11.94 rows=14) (actual time=0.035..0.055 rows=54)
+-> Bitmap Heap Scan on auctions a (cost=4.80..11.94 rows=14) (actual time=0.035..0.055 rows=54)
      Recheck Cond: ((status = 'OPEN') AND (current_price <= 10000))
      Buffers: shared hit=4
      -> Bitmap Index Scan on idx_auctions_open_price (cost=0.00..4.80 rows=65)
 
 -- [인덱스 제거 상태] 전체 테이블 순차 스캔 발생 (252행 필터링 폐기, 버퍼 6블록)
--> Seq Scan on auctions a  (cost=0.00..12.41 rows=14) (actual time=0.002..0.046 rows=54)
+-> Seq Scan on auctions a (cost=0.00..12.41 rows=14) (actual time=0.002..0.046 rows=54)
      Filter: ((remain_qty > 0) AND (current_price <= 10000) AND (status = 'OPEN'))
      Rows Removed by Filter: 252
      Buffers: shared hit=6
 \end{Verbatim}
+\end{samepage}
 
 인덱스 제거 시 전체 행을 읽고 252행을 버리는 \texttt{Seq Scan}이 발생했으나, \texttt{idx\_auctions\_open\_price} 적용 시 \texttt{Bitmap Index Scan}으로 전환되어 불필요한 블록 읽기가 감소함을 확인하였다.
 
 \subsection{SQL 인젝션 방지}
 모든 19개 SQL 질의에서 문자열 결합이나 f-string을 일절 사용하지 않고, \texttt{psycopg} v3의 매개변수 바인딩(\texttt{\%s} Prepared Statement)을 적용하였다. 사용자 입력은 항상 데이터 파라미터 튜플로만 전달되므로 SQL 구문으로 해석될 수 없다.
 
+\begin{samepage}
 \begin{Verbatim}
 # src/lastbite/bid.py — 매개변수화 질의 적용 예시
 cur.execute(
@@ -351,13 +367,16 @@ cur.execute(
     (auction_id,),
 )
 \end{Verbatim}
+\end{samepage}
 
+\clearpage
 % =====================================================================
 \section{트랜잭션과 동시성}
 
 \subsection{트랜잭션 범위}
 둘 이상의 데이터 변경이 모두 성공하거나 모두 취소되어야 하는 5개 핵심 업무를 트랜잭션으로 묶었다: (1) 역경매·가격 단계 일괄 등록(\texttt{QRY-03\textasciitilde{}04}), (2) 즉시 낙찰·재고 차감·주문 생성·픽업 코드 발급(\texttt{QRY-06\textasciitilde{}10}), (3) 자동 가격 인하 배치(\texttt{QRY-11\textasciitilde{}12}), (4) 픽업 코드 인증 및 수령 완료(\texttt{QRY-13\textasciitilde{}14}), (5) 노쇼 확정·패널티 기록·누적 정지·재고 복구(\texttt{QRY-15\textasciitilde{}18}).
 
+\begin{samepage}
 \begin{Verbatim}
 BEGIN ISOLATION LEVEL REPEATABLE READ;
 SELECT is_suspended, noshow_count FROM users WHERE user_id = %s;           -- QRY-06
@@ -370,6 +389,7 @@ INSERT INTO orders (...) VALUES (...) RETURNING order_id;                  -- QR
 INSERT INTO pickup_codes (order_id, code_value, expires_at) VALUES (...);  -- QRY-10
 COMMIT;
 \end{Verbatim}
+\end{samepage}
 
 \subsection{격리 수준}
 일반 등록·조회·배치에는 PostgreSQL 기본 격리 수준인 \texttt{READ COMMITTED}를 사용하였다. 반면 핵심 기능인 \textbf{즉시 낙찰(\texttt{FUNC-04})}에는 \textbf{\texttt{REPEATABLE READ}}를 선택하였다. 역경매 특성상 낙찰 도중 다른 트랜잭션이 현재가나 잔여 수량을 변경할 수 있으므로, 트랜잭션 시작 시점의 일관된 스냅샷을 유지(Non-Repeatable Read 방지)하고 동시 갱신 시 PostgreSQL이 직렬화 충돌(\texttt{SQLSTATE 40001})로 안전하게 차단하도록 하기 위함이다.
@@ -395,7 +415,8 @@ COMMIT;
 
 \begin{center}
 \footnotesize
-\begin{tabularx}{\linewidth}{l l X X c}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{l L{2.0cm} Y Y c}
 \toprule
 ID & 요구사항 & 테스트 항목 & 실제 실행 결과 & 통과 \\
 \midrule
@@ -417,6 +438,7 @@ TEST-06 & REQ-03, 07, 08 & 픽업 인증, 노쇼 3회 자동 정지·재출품, 
 \paragraph{동시 트랜잭션 (\texttt{TEST-03}, \texttt{TEST-04})}
 \texttt{threading.Barrier}로 두 세션을 동일 시점에 진입시켜 잔여 1개 상품(\texttt{auction\_id=101})에 동시 낙찰을 수행한 결과, 정확히 1건만 성공하고 나머지는 직렬화 충돌로 롤백되었다. 또한 가격 인하 배치와 낙찰의 동시 경합에서도 \texttt{SKIP LOCKED}로 교착 없이 단가 정합성이 유지되었다.
 
+\begin{samepage}
 \begin{Verbatim}
 $ python -m lastbite test concurrent-bid --auction-id 101 --users 6,7 --expected-price 9000
 [Session user_id=6] [OK] 낙찰 완료 (order_id=2502, pickup_code=LBPUA1Q7)
@@ -427,18 +449,22 @@ $ python -m lastbite test price-race --auction-id 103 --user-id 5 --expected-pri
 [Batch] 가격 인하 반영 건수: 0 ([])
 [Bid user_id=5] [OK] 단가 10000원 낙찰 (order_id=2501)
 \end{Verbatim}
+\end{samepage}
 
 \paragraph{잘못된 입력 (\texttt{TEST-02})}
 정가(10,000원)보다 높은 시작가(15,000원) 등록 시 PostgreSQL \texttt{CHECK} 제약조건(\texttt{auctions\_check})이 위반 행을 차단하였고, 누적 노쇼 3회로 정지된 계정(\texttt{user\_id=10})의 낙찰 요청도 즉시 거부되었다.
 
+\begin{samepage}
 \begin{Verbatim}
 [ERROR] new row for relation "auctions" violates check constraint "auctions_check"
 [ERROR] 누적 노쇼(3회)로 이용이 정지된 계정입니다.
 \end{Verbatim}
+\end{samepage}
 
 \paragraph{실행 중 중단과 롤백 (\texttt{TEST-05})}
 재고 차감과 주문 삽입 이후 픽업 코드 생성 직전에 강제 오류(\texttt{--simulate-error})를 발생시킨 결과 전체 트랜잭션이 \texttt{ROLLBACK}되었으며, \texttt{psql}로 조회 시 \texttt{auction\_id=102}의 잔여 수량이 3개로 원복되어 있음을 검증하였다.
 
+\begin{samepage}
 \begin{Verbatim}
 $ python -m lastbite bid place --user-id 8 --auction-id 102 --qty 1 --expected-price 7000 --simulate-error
 [ERROR] 픽업 코드 생성 중 강제 오류가 발생하여 전체 거래가 취소(ROLLBACK)되었습니다.
@@ -447,6 +473,7 @@ $ psql "$DATABASE_URL" -c "SELECT auction_id, remain_qty, status FROM auctions W
 ------------+------------+--------
         102 |          3 | OPEN
 \end{Verbatim}
+\end{samepage}
 
 % =====================================================================
 \section{결론}
